@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>捏捏盲盒铺</title>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fff3e4,#ffe0ec);color:#5b2a3a;overflow:hidden;touch-action:none;user-select:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:14px 18px;font-weight:800;font-size:20px;z-index:3}
+#hud small{display:block;font-size:12px;font-weight:600;opacity:.65}
+#tip{position:fixed;top:74px;left:0;right:0;text-align:center;font-size:15px;font-weight:700;opacity:.8;z-index:3}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(91,42,58,.35);z-index:5;padding:20px}
+.card{background:#fff;border-radius:24px;padding:26px 22px;text-align:center;max-width:360px;width:100%;box-shadow:0 18px 50px rgba(91,42,58,.3)}
+.card h1{margin:0 0 6px;font-size:30px}.card p{margin:6px 0;font-size:16px}
+#box{font-size:64px;line-height:1.2}
+button{background:#ff5c8a;color:#fff;border:0;border-radius:999px;padding:16px 34px;font-size:20px;font-weight:800;margin-top:14px;cursor:pointer}
+button:active{transform:scale(.96)}</style></head><body>
+<div id="hud"><div><small>手感分</small><span id="score">0</span></div><div style="text-align:center"><small>连击</small><span id="combo">x1</span></div><div style="text-align:right"><small>剩余</small><span id="time">30</span>s</div></div>
+<div id="tip">按住捏扁，松手回弹 · 捏到刚刚好有惊喜</div>
+<canvas id="c"></canvas>
+<div id="panel"><div class="card"><div id="box">🎁</div><h1 id="title">捏捏学徒</h1><p id="result"></p><p id="share"></p><button id="again">再来一局</button></div></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H,DPR;
+function rs(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;x.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',rs);rs();
+let press=0,target=0,holding=false,score=0,combo=1,streak=0,time=30,playing=true,last=performance.now(),parts=[],floats=[],hue=340,cracks=0;
+const $=id=>document.getElementById(id);
+let AC;function beep(f,d=.08,type='sine',g=.15){try{AC=AC||new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,AC.currentTime);v.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(v).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function crackSound(){beep(1800+Math.random()*1200,.05,'square',.06);beep(300,.07,'triangle',.1)}
+function down(e){if(!playing)return;holding=true;target=1;if(navigator.vibrate)navigator.vibrate(12)}
+function up(){if(!playing||!holding)return;holding=false;target=0;judge()}
+addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+function judge(){const p=press;let txt,pts;
+ if(p>.62&&p<.86){streak++;combo=1+Math.floor(streak/3);pts=30*combo;txt='完美！+'+pts;beep(880,.12,'sine',.18);setTimeout(()=>beep(1320,.14,'sine',.15),70);if(navigator.vibrate)navigator.vibrate([20,30,20]);burst(26)}
+ else if(p>=.86){streak=0;combo=1;pts=-15;txt='爆浆了 -15';beep(160,.2,'sawtooth',.12);burst(40);if(navigator.vibrate)navigator.vibrate(80)}
+ else if(p>.25){pts=Math.round(p*20);txt='+'+pts;crackSound()}
+ else{pts=2;txt='+2';crackSound()}
+ score=Math.max(0,score+pts);floats.push({t:txt,y:H*.32,a:1,big:pts>=30});hue=(hue+18)%360;cracks=0;sync()}
+function burst(n){for(let i=0;i<n;i++)parts.push({x:W/2,y:H*.58,vx:(Math.random()-.5)*9,vy:-Math.random()*8-2,r:3+Math.random()*6,c:`hsl(${hue+Math.random()*60},90%,65%)`,l:1})}
+function sync(){$('score').textContent=score;$('combo').textContent='x'+combo;$('time').textContent=Math.ceil(time)}
+const toys=['🍓 草莓软糖','🍇 葡萄软糖','🧀 奶酪捏捏','🐾 猫爪捏捏','☁️ 云朵捏捏','🍑 蜜桃软糖','🍋 柠檬软糖','🍮 布丁捏捏'];
+function end(){playing=false;holding=false;target=0;const hidden=Math.random()<1/12;const toy=hidden?'✨ 隐藏款·彩虹捏捏':toys[Math.floor(Math.random()*toys.length)];
+ $('box').textContent=hidden?'🌈':'🎁';$('title').textContent=score>=600?'解压宗师':score>=350?'脆皮杀手':score>=180?'捏捏高手':'捏捏学徒';
+ $('result').textContent=`30秒捏出 ${score} 分，开到 ${toy}`;
+ $('share').textContent=`我捏出了${score}分，你能超过我吗？#捏捏盲盒铺`;
+ $('panel').style.display='flex';beep(660,.15);setTimeout(()=>beep(990,.2),120)}
+$('again').onclick=e=>{e.stopPropagation();score=0;combo=1;streak=0;time=30;playing=true;$('panel').style.display='none';sync()};
+function draw(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){time-=dt;if(time<=0){time=0;end()}sync()}
+ press+=(target-press)*Math.min(1,dt*(holding?5:9));
+ if(holding&&press>.45&&Math.random()<.25){cracks=Math.min(14,cracks+1);crackSound()}
+ x.clearRect(0,0,W,H);
+ const cx=W/2,baseY=H*.78,r=Math.min(W*.38,H*.24),sx=r*(1+press*.55),sy=r*(1-press*.52),cy=baseY-sy;
+ x.fillStyle='rgba(91,42,58,.14)';x.beginPath();x.ellipse(cx,baseY+14,sx*.95,18,0,0,7);x.fill();
+ const g=x.createRadialGradient(cx-sx*.35,cy-sy*.4,10,cx,cy,sx*1.2);g.addColorStop(0,`hsl(${hue},95%,84%)`);g.addColorStop(.55,`hsl(${hue},90%,68%)`);g.addColorStop(1,`hsl(${hue},85%,55%)`);
+ x.fillStyle=g;x.beginPath();
+ for(let i=0;i<=60;i++){const a=i/60*Math.PI*2,wob=1+Math.sin(a*5+now/300)*.018*(1-press);const px=cx+Math.cos(a)*sx*wob,py=cy+Math.sin(a)*sy*wob;i?x.lineTo(px,py):x.moveTo(px,py)}
+ x.closePath();x.fill();
+ x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=3;x.stroke();
+ // cracks
+ x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=2;
+ for(let i=0;i<cracks;i++){const a=i*2.399;x.beginPath();let px=cx+Math.cos(a)*sx*.25,py=cy+Math.sin(a)*sy*.25;x.moveTo(px,py);for(let s=0;s<3;s++){px+=Math.cos(a+s)*sx*.16;py+=Math.sin(a+s)*sy*.16;x.lineTo(px,py)}x.stroke()}
+ // face
+ const ey=cy-sy*.12,ex=sx*.34;x.fillStyle='#5b2a3a';
+ if(press>.62){x.font=`bold ${r*.22}px system-ui`;x.textAlign='center';x.fillText('><',cx-ex,ey);x.fillText('><',cx+ex,ey)}
+ else{x.beginPath();x.arc(cx-ex,ey,r*.055,0,7);x.arc(cx+ex,ey,r*.055,0,7);x.fill()}
+ x.strokeStyle='#5b2a3a';x.lineWidth=4;x.lineCap='round';x.beginPath();
+ if(press>.86)x.arc(cx,cy+sy*.42,r*.13,Math.PI*1.15,Math.PI*1.85);else x.arc(cx,cy+sy*.18,r*.16,Math.PI*.15,Math.PI*.85);x.stroke();
+ x.fillStyle='rgba(255,120,160,.55)';x.beginPath();x.ellipse(cx-sx*.58,cy+sy*.22,r*.14,r*.08,0,0,7);x.ellipse(cx+sx*.58,cy+sy*.22,r*.14,r*.08,0,0,7);x.fill();
+ // perfect zone meter
+ const mw=Math.min(W*.7,320),mx=(W-mw)/2,my=H*.90;x.fillStyle='rgba(91,42,58,.18)';x.beginPath();x.roundRect(mx,my,mw,14,7);x.fill();
+ x.fillStyle='#7ed491';x.fillRect(mx+mw*.62,my,mw*.24,14);x.fillStyle='#ff5c5c';x.fillRect(mx+mw*.86,my,mw*.14,14);
+ x.fillStyle='#5b2a3a';x.beginPath();x.arc(mx+mw*press,my+7,11,0,7);x.fill();
+ x.font='600 13px system-ui';x.textAlign='center';x.fillStyle='rgba(91,42,58,.7)';x.fillText('绿区松手 = 完美',cx,my+34);
+ parts=parts.filter(p=>p.l>0);parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.l-=.02;x.globalAlpha=Math.max(0,p.l);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()});x.globalAlpha=1;
+ floats=floats.filter(f=>f.a>0);floats.forEach(f=>{f.y-=1.1;f.a-=.016;x.globalAlpha=Math.max(0,f.a);x.font=`800 ${f.big?34:24}px system-ui`;x.textAlign='center';x.fillStyle='#ff5c8a';x.fillText(f.t,cx,f.y)});x.globalAlpha=1;
+ requestAnimationFrame(draw)}
+sync();requestAnimationFrame(draw);
+</script></body></html>
